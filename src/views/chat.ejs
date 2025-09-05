@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Chat</title>
+  </head>
+  <body>
+    <h1>Chat / Bulk UI (placeholder)</h1>
+    <div>
+      <label>mainUserId: <input id="mainUserId" value="demo:1"/></label>
+      <button id="join">Join Room</button>
+    </div>
+    <hr />
+    <div>
+      <h3>Check number</h3>
+      <input id="phoneCheck" placeholder="919999999999" />
+      <button id="checkBtn">Check</button>
+      <pre id="checkRes"></pre>
+    </div>
+
+    <div>
+      <h3>Send text</h3>
+      <input id="phoneSend" placeholder="919999999999" />
+      <input id="textSend" placeholder="Hello" />
+      <button id="sendBtn">Send</button>
+      <pre id="sendRes"></pre>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      document.getElementById('join').addEventListener('click', () => {
+        const mainUserId = document.getElementById('mainUserId').value.trim();
+        socket.emit('join', { mainUserId });
+      });
+
+      socket.on('qr', (data) => {
+        console.log('qr event', data);
+        alert('QR received; check console to display string');
+      });
+
+      socket.on('message:new', (m) => {
+        console.log('incoming message:', m);
+      });
+    </script>
+
+    <script>
+      document.getElementById('checkBtn').addEventListener('click', async () => {
+        const mainUserId = document.getElementById('mainUserId').value.trim();
+        const phone = document.getElementById('phoneCheck').value.trim();
+        const r = await fetch('/api/messages/check-number', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ mainUserId, phone })});
+        const j = await r.json();
+        document.getElementById('checkRes').innerText = JSON.stringify(j, null, 2);
+      });
+
+      document.getElementById('sendBtn').addEventListener('click', async () => {
+        const mainUserId = document.getElementById('mainUserId').value.trim();
+        const phone = document.getElementById('phoneSend').value.trim();
+        const text = document.getElementById('textSend').value.trim();
+        const r = await fetch('/api/messages/send', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ mainUserId, phone, text })});
+        const j = await r.json();
+        document.getElementById('sendRes').innerText = JSON.stringify(j, null, 2);
+      });
+    </script>
+  </body>
+</html>
