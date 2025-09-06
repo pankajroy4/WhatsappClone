@@ -1,22 +1,21 @@
-const mongoose = require('mongoose');
+// src/models/Session.js
+import mongoose from "mongoose";
 
 const SessionSchema = new mongoose.Schema({
   mainUserId: { type: String, required: true, index: true },
-  app: { type: String },
-  status: { type: String, enum: ['qr','connected','disconnected'], default: 'qr' },
+  status: {
+    type: String,
+    enum: ["pending", "connected", "disconnected"],
+    default: "pending",
+  },
+  authState: { type: Object },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
-  // authState will store the Baileys creds blob. In production, encrypt this field.
-  // authState: { type: Object },
-    authState: {
-    creds: Object,
-    keys: Object
-  }
 });
 
-SessionSchema.pre('save', function (next) {
+SessionSchema.pre("save", function (next) {
   this.updatedAt = new Date();
   next();
 });
 
-module.exports = mongoose.model('Session', SessionSchema);
+export default mongoose.model("Session", SessionSchema);

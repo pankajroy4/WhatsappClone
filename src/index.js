@@ -1,29 +1,20 @@
-// Entrypoint - sets up express, views, routes and sockets
-require('dotenv').config();
-const http = require('http');
-const express = require('express');
-const path = require('path');
-const { connectMongoose } = require('./config/mongoose');
-const createServer = require('./server');
+import http from 'http';
+import app from './app.js';
+import createRealtime from './realtime.js';
+import sessionService from './services/sessionManager.js';
+import log from './utils/logger.js';
 
-const app = express();
-app.set('views', path.join(__dirname, 'views'));
-app.set('view engine', 'ejs');
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.json());
+import dotenv from "dotenv";
+dotenv.config();
 
-// Routes
-app.use('/api/sessions', require('./routes/sessions'));
-app.use('/api/messages', require('./routes/messages'));
+const server = http.createServer(app);
 
-// Simple UI routes
-app.get('/', (req, res) => res.render('index'));
-app.get('/chat', (req, res) => res.render('chat'));
+// initialize Socket.IO and attach to sessionService
+const io = createRealtime(server);
+sessionService.attachIo(io);
 
-const PORT = process.env.PORT || 3000;
+// restore sessions from auth folders (if any)
+sessionService.restoreAllAuthSessions().catch(err => log.error({ err }, 'restoreAllAuthSessions error'));
 
-(async () => {
-  await connectMongoose(process.env.MONGO_URI);
-  const server = createServer(app); // attaches socket.io
-  server.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));
-})();
+const PORT = process.env.PORT || 4000;
+server.listen(PORT, () => log.info({ PORT }, 'Server listening'));

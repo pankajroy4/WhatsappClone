@@ -1,0 +1,196 @@
+<!-- ========== views/chat.ejs  ============ -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Chat</title>
+  </head>
+  <body>
+    <h1>Chat UI (demo)</h1>
+    <label>mainUserId: <input id="mainUserId" value="demo:1" /></label>
+    <button id="join">Join (get token + connect)</button>
+
+    <h3>Check number</h3>
+    <input id="phoneCheck" placeholder="919999999999" /><button id="checkBtn">Check</button>
+    <pre id="checkRes"></pre>
+
+    <h3>Send text</h3>
+    <input id="phoneSend" placeholder="919999999999" />
+    <input id="textSend" placeholder="Hello" />
+    <button id="sendBtn">Send</button>
+    <pre id="sendRes"></pre>
+
+    <h3>Send file</h3>
+    <input type="file" id="fileInput" />
+    <input id="phoneFile" placeholder="919999999999" />
+    <input id="captionFile" placeholder="Caption (optional)" />
+    <button id="sendFileBtn">Send File</button>
+    <pre id="sendFileRes"></pre>
+
+    <h3>Events</h3>
+    <pre id="events"></pre>
+
+    <div>
+      <h3>Chats</h3>
+      <div id="chatList" style="border:1px solid #ccc; padding:5px; max-height:200px; overflow-y:auto;"></div>
+    </div>
+    <div>
+      <h3>All Chats</h3>
+      <div id="chat-list" style="border:1px solid #ccc; padding:5px; max-height:200px; overflow-y:auto;"></div>
+    </div>
+
+<div>
+  <h3>Messages</h3>
+  <div id="messages" style="border:1px solid #ccc; padding:5px; max-height:300px; overflow-y:auto;"></div>
+</div>
+
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/chat.js"></script>
+  </body>
+</html>
+
+
+
+
+
+<!-- 
+
+
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>WhatsApp Web Clone</title>
+    <style>
+      #chatList { border:1px solid #ccc; padding:5px; max-height:200px; overflow-y:auto; width:200px; float:left; }
+      #messages { border:1px solid #ccc; padding:5px; max-height:400px; overflow-y:auto; margin-left:220px; }
+      #events { clear:both; margin-top:10px; white-space:pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>WhatsApp Web Clone</h1>
+    <label>MainUserId: <input id="mainUserId" value="demo:1" /></label>
+    <button id="getToken">Get Token</button>
+    <button id="startSession">Start Session</button>
+    
+    <div id="qrarea"></div>
+
+    <div style="display:flex; margin-top:10px;">
+      <div id="chatList"></div>
+      <div id="messages"></div>
+    </div>
+
+    <div style="margin-top:10px;">
+      <input id="phoneSend" placeholder="Send to number" />
+      <input id="textSend" placeholder="Message" />
+      <button id="sendBtn">Send Text</button>
+      <br><br>
+      <input type="file" id="fileInput" />
+      <input id="phoneFile" placeholder="Send file to number" />
+      <input id="captionFile" placeholder="Caption (optional)" />
+      <button id="sendFileBtn">Send File</button>
+    </div>
+
+    <h3>Events</h3>
+    <pre id="events"></pre>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      let token = null, socket = null;
+
+      async function getToken(mainUserId) {
+        const r = await fetch('/api/auth/token', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ mainUserId }) });
+        const j = await r.json(); token = j.token; return token;
+      }
+
+      async function startSession(mainUserId) {
+        const r = await fetch('/api/sessions/start', { method:'POST', headers:{ 'Authorization':'Bearer '+token }});
+        const j = await r.json();
+        document.getElementById('events').innerText += 'Session start: ' + JSON.stringify(j) + '\n';
+      }
+
+      function connectSocket(mainUserId) {
+        socket = io({ auth: { token } });
+
+        socket.on('connect', () => console.log('socket connected'));
+
+        socket.on('qr', ({ qr }) => {
+          document.getElementById('qrarea').innerHTML = `<img src="${qr}" width="300" />`;
+          document.getElementById('events').innerText += 'QR received\n';
+        });
+
+        socket.on('ready', () => {
+          document.getElementById('qrarea').innerHTML = '✅ WhatsApp connected';
+          document.getElementById('events').innerText += 'Session ready\n';
+        });
+
+        socket.on('chats:list', (chats) => {
+          console.log('All chats:', chats);
+          const el = document.getElementById('chatList');
+          el.innerHTML = '';
+          for (let jid in chats) {
+            const div = document.createElement('div');
+            div.innerText = jid;
+            div.style.cursor = 'pointer';
+            div.onclick = () => loadMessages(jid, chats[jid]);
+            el.appendChild(div);
+          }
+        });
+
+        socket.on('message:new', ({ jid, text, from }) => {
+          const el = document.getElementById('messages');
+          const div = document.createElement('div');
+          div.innerText = `${from==='me'?'You':jid}: ${text}`;
+          el.appendChild(div);
+        });
+      }
+
+      function loadMessages(jid, messages) {
+        const el = document.getElementById('messages');
+        el.innerHTML = '';
+        messages.forEach(m => {
+          const div = document.createElement('div');
+          div.innerText = `${m.from==='me'?'You':jid}: ${m.text}`;
+          el.appendChild(div);
+        });
+      }
+
+      document.getElementById('getToken').addEventListener('click', async () => {
+        const mainUserId = document.getElementById('mainUserId').value.trim();
+        if (!mainUserId) return alert('enter id');
+        await getToken(mainUserId);
+        alert('Token fetched');
+      });
+
+      document.getElementById('startSession').addEventListener('click', async () => {
+        const mainUserId = document.getElementById('mainUserId').value.trim();
+        if (!mainUserId) return alert('enter id');
+        await startSession(mainUserId);
+        connectSocket(mainUserId);
+      });
+
+      document.getElementById('sendBtn').addEventListener('click', async () => {
+        const number = document.getElementById('phoneSend').value.trim();
+        const text = document.getElementById('textSend').value.trim();
+        if (!number || !text) return alert('fill number and text');
+        socket.emit('send', { to: number, text });
+      });
+
+      document.getElementById('sendFileBtn').addEventListener('click', async () => {
+        const file = document.getElementById('fileInput').files[0];
+        const number = document.getElementById('phoneFile').value.trim();
+        const caption = document.getElementById('captionFile').value.trim();
+        if (!file || !number) return alert('pick file and number');
+        const form = new FormData();
+        form.append('file', file);
+        form.append('number', number);
+        form.append('caption', caption);
+        const res = await fetch('/api/messages/send-media', { method:'POST', headers:{ 'Authorization':'Bearer '+token }, body: form });
+        const j = await res.json();
+        document.getElementById('events').innerText += 'Send media: '+JSON.stringify(j)+'\n';
+      });
+    </script>
+  </body>
+</html> -->

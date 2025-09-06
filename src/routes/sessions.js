@@ -1,28 +1,26 @@
-const express = require('express');
+// ============== src/routes/sessions.js 
+import express from 'express';
+import { requireAuth } from '../middleware/auth.js';
+import sessionService from '../services/sessionManager.js';
 const router = express.Router();
-const Session = require('../models/Session');
-const SessionManager = require('../services/sessionManager');
 
-// Start a new session (generate QR)
-router.post('/start', async (req, res) => {
-  const { mainUserId, app } = req.body;
-  if (!mainUserId) return res.status(400).json({ error: 'mainUserId required' });
-
+// Start/create session for user
+router.post('/start', requireAuth, async (req, res) => {
+  const mainUserId = req.user.mainUserId;
   try {
-    const sessionDoc = await SessionManager.createSession({ mainUserId, app });
-    res.json({ sessionId: sessionDoc._id, status: sessionDoc.status });
+    await sessionService.createSession(mainUserId);
+    res.json({ ok: true });
   } catch (err) {
-    console.error('create session failed', err);
-    res.status(500).json({ error: 'failed to create session' });
+    console.error(err);
+    res.status(500).json({ error: err.message });
   }
 });
 
-// List sessions for mainUserId
-router.get('/', async (req, res) => {
-  const { mainUserId } = req.query;
-  if (!mainUserId) return res.status(400).json({ error: 'mainUserId required' });
-  const sessions = await Session.find({ mainUserId }).lean();
-  res.json(sessions);
+router.get('/status', requireAuth, (req, res) => {
+  const mainUserId = req.user.mainUserId;
+  const s = sessionService.getSession(mainUserId);
+  if (!s) return res.json({ connected: false });
+  return res.json({ connected: s.isReady, hasQr: !!s.qr });
 });
 
-module.exports = router;
+export default router;
