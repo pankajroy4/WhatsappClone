@@ -1,210 +1,3 @@
-// // =====================  src/services/sessionManager.js =================
-// import  {makeWASocket, useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
-// import { makeInMemoryStore } from '@rodrigogs/baileys-store';
-
-// import qrcode from 'qrcode';
-// import path from 'path';
-// import fs from 'fs/promises';
-// import log from '../utils/logger.js';
-// import pino from 'pino';
-
-
-// const sessions = new Map(); // mainUserId -> { sock, wsClients (not used here), qrDataUrl, isReady }
-// let io = null;
-
-// function attachIo(_io) { io = _io; }
-
-// async function createSession(mainUserId) {
-//   if (!mainUserId) throw new Error('mainUserId required');
-//   if (sessions.has(mainUserId) && sessions.get(mainUserId).sock) return sessions.get(mainUserId);
-
-//   const authDir = path.join(process.cwd(), 'auth', mainUserId);
-//   await fs.mkdir(authDir, { recursive: true });
-//   const { state, saveCreds } = await useMultiFileAuthState(authDir);
-
-//   // Create an in-memory store
-//   const store = makeInMemoryStore({ logger: pino({ level: 'silent' }) });
-
-//   const sock = makeWASocket({ auth: state, printQRInTerminal: false, syncFullHistory: true,  });
-//   store.bind(sock.ev);
-
-//   const meta = { sock, store, qr: null, isReady: false };
-//   sessions.set(mainUserId, meta);
-
-//   sock.ev.on('connection.update', async (update) => {
-//     const { connection, qr, lastDisconnect } = update;
-
-//     if (qr) {
-//       try {
-//         const qrDataUrl = await qrcode.toDataURL(qr);
-//         meta.qr = qrDataUrl;
-//         if (io) io.to(`mainUser:${mainUserId}`).emit('qr', { qr: qrDataUrl });
-//       } catch (e) { log.error(e, 'qr to dataurl failed'); }
-//     }
-
-//     if (connection === 'open') {
-//       log.info({ mainUserId }, 'WhatsApp connected');
-//       meta.qr = null;
-//       meta.isReady = true;
-
-//       if (io) io.to(`mainUser:${mainUserId}`).emit('ready', { session: mainUserId });
-
-//       // Fetch all chats from the store
-//      const chats = store.chats.all();
-//      console.log('======================================================')
-//      console.log(chats)
-//       if (io) io.to(`mainUser:${mainUserId}`).emit('chats:list', { chats });
-
-
-//       try {
-//         // Get chats from sock
-//         const chats = Object.values(sock.chats || {});
-//         log.info({ count: chats.length }, ' ============Fetched chats==============');
-
-//         const chatsWithMessages = [];
-//         for (const chat of chats) {
-//           const jid = chat.id;
-//           try {
-//             const msgs = await sock.loadMessages(jid, 50);
-//             chatsWithMessages.push({
-//               chat,
-//               messages: msgs.map((m) => {
-//                 const msg = m.message;
-//                 return {
-//                   jid: m.key.remoteJid,
-//                   from: m.key.fromMe ? 'me' : 'them',
-//                   text:
-//                     msg?.conversation ||
-//                     msg?.extendedTextMessage?.text ||
-//                     msg?.imageMessage?.caption ||
-//                     '',
-//                   timestamp: m.messageTimestamp,
-//                   pushName: m.pushName || null,
-//                 };
-//               }),
-//             });
-//           } catch (err) {
-//             log.error({ jid, err }, 'Failed to load messages');
-//           }
-//         }
-
-//         if (io) io.to(`mainUser:${mainUserId}`).emit('chats:init', chatsWithMessages);
-//       } catch (err) {
-//         log.error(err, 'Failed fetching chats/messages');
-//       }
-
-
-
-
-      
-//     }
-
-
-//     if (connection === 'close') {
-//       log.warn({ mainUserId, lastDisconnect }, 'WhatsApp connection closed');
-//       meta.isReady = false;
-//       const shouldReconnect = (lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut);
-//       if (shouldReconnect) {
-//         setTimeout(() => createSession(mainUserId).catch(err => log.error(err, 'recreate session')), 3000);
-//       } else {
-//         try { await cleanupSession(mainUserId); } catch (e) { log.error(e, 'cleanup on logout failed'); }
-//       }
-//     }
-//   });
-
-//   sock.ev.on('creds.update', saveCreds);
-
-//   sock.ev.on('messages.upsert', (m) => {
-//     const msg = m.messages[0];
-//     if (!msg.message) return;
-
-//     // Extract text (it can be conversation, extendedTextMessage, etc.)
-//     const text =
-//       msg.message.conversation ||
-//       msg.message.extendedTextMessage?.text ||
-//       msg.message.imageMessage?.caption ||
-//       '';
-
-//     const payload = {
-//       jid: msg.key.remoteJid,
-//       text,
-//       from: msg.key.fromMe ? 'me' : 'them',
-//       pushName: msg.pushName || null,
-//       timestamp: msg.messageTimestamp,
-//     };
-
-//     if (io) io.to(`mainUser:${mainUserId}`).emit('message:new', payload);
-//   });
-
-//   sock.ev.on('messages.update', (u) => {
-//     if (io) io.to(`mainUser:${mainUserId}`).emit('message:update', u);
-//   });
-
-//   sock.ev.on('chats.set', ({ chats }) => {
-//     log.info({ mainUserId, count: chats.length }, 'Chats synced');
-//     if (io) io.to(`mainUser:${mainUserId}`).emit('chats:list', chats);
-//   });
-
-
-
-
-//   return meta;
-// }
-
-// async function cleanupSession(mainUserId) {
-//   const meta = sessions.get(mainUserId);
-//   if (!meta) return;
-//   try { await meta.sock.logout?.(); } catch (e) { log.warn(e, 'logout failed'); }
-//   // do not delete auth folder automatically — let admin remove if needed
-//   sessions.delete(mainUserId);
-// }
-
-// function getSession(mainUserId) { return sessions.get(mainUserId) || null; }
-
-// async function sendText(mainUserId, toNumber, text) {
-//   const meta = getSession(mainUserId);
-//   if (!meta || !meta.sock) throw new Error('session not available');
-//   const jid = toNumber.includes('@') ? toNumber : `${toNumber}@s.whatsapp.net`;
-//   return await meta.sock.sendMessage(jid, { text });
-// }
-
-// async function sendMedia(mainUserId, toNumber, buffer, mimetype, filename, caption) {
-//   const meta = getSession(mainUserId);
-//   if (!meta || !meta.sock) throw new Error('session not available');
-//   const jid = toNumber.includes('@') ? toNumber : `${toNumber}@s.whatsapp.net`;
-//   if (mimetype.startsWith('image/')) return await meta.sock.sendMessage(jid, { image: buffer, caption });
-//   return await meta.sock.sendMessage(jid, { document: buffer, mimetype, fileName: filename, caption });
-// }
-
-// // restore sessions by scanning ./auth directory subfolders
-// async function restoreAllAuthSessions() {
-//   try {
-//     const root = path.join(process.cwd(), 'auth');
-//     const dirents = await fs.readdir(root, { withFileTypes: true }).catch(() => []);
-//     for (const d of dirents) {
-//       if (d.isDirectory()) {
-//         const userId = d.name;
-//         try { await createSession(userId); log.info({ userId }, 'restored session from auth folder'); } catch (e) { log.error({ e, userId }, 'failed restore session'); }
-//       }
-//     }
-//   } catch (err) { log.error(err, 'restoreAllAuthSessions failed'); }
-// }
-
-
-// export default {
-//   attachIo,
-//   createSession,
-//   getSession,
-//   cleanupSession,
-//   sendText,
-//   sendMedia,
-//   restoreAllAuthSessions
-// };
-
-
-
-
-
 import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode';
 import path from 'path';
@@ -384,7 +177,20 @@ async function sendText(mainUserId, toNumber, text) {
   // append to in-memory cache
   let chat = meta.chats.get(jid);
   if (!chat) { chat = { id: jid, name: jid, messages: [] }; meta.chats.set(jid, chat); }
-  const entry = { id: res.key?.id || `${Date.now()}`, jid, fromMe: true, text, pushName: null, timestamp: Math.floor(Date.now()/1000) };
+  // const entry = { id: res.key?.id || `${Date.now()}`, jid, fromMe: true, text, pushName: null, timestamp: Math.floor(Date.now()/1000) };
+
+  const entry = {
+    id: message.key?.id || `${Date.now()}`,
+    jid,
+    fromMe: true,
+    text: caption || filename,
+    pushName: null,
+    timestamp: Math.floor(Date.now()/1000),
+    type: mimetype.startsWith('image/') ? 'image' : 'document',
+    url: `/media/${message.key?.id}` // You’ll need to serve this file via express static or endpoint
+  };
+
+
   chat.messages.unshift(entry);
   if (chat.messages.length > 50) chat.messages.length = 50;
   chat.lastMessage = text; chat.lastTs = entry.timestamp;
@@ -409,7 +215,19 @@ async function sendMedia(mainUserId, toNumber, buffer, mimetype, filename, capti
   // push a simple representation into cache
   let chat = meta.chats.get(jid);
   if (!chat) { chat = { id: jid, name: jid, messages: [] }; meta.chats.set(jid, chat); }
-  const entry = { id: message.key?.id || `${Date.now()}`, jid, fromMe: true, text: caption || ('[media] ' + filename), pushName: null, timestamp: Math.floor(Date.now()/1000) };
+  // const entry = { id: message.key?.id || `${Date.now()}`, jid, fromMe: true, text: caption || ('[media] ' + filename), pushName: null, timestamp: Math.floor(Date.now()/1000) };
+
+  const entry = {
+    id: message.key?.id || `${Date.now()}`,
+    jid,
+    fromMe: true,
+    text: caption || filename,
+    pushName: null,
+    timestamp: Math.floor(Date.now()/1000),
+    type: mimetype.startsWith('image/') ? 'image' : 'document',
+    url: `/media/${message.key?.id}` // You’ll need to serve this file via express static or endpoint
+  };
+
   chat.messages.unshift(entry);
   if (chat.messages.length > 50) chat.messages.length = 50;
   chat.lastMessage = entry.text; chat.lastTs = entry.timestamp;
@@ -443,11 +261,3 @@ export default {
   getChats,
   getMessages,
 };
-
-
-
-
-
-
-
-

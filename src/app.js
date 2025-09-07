@@ -1,4 +1,4 @@
-// ============== src/app.js ==============
+// src/app.js
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -18,9 +18,9 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/sessions', sessionsRoutes);
+app.use('/media', express.static(path.join(process.cwd(), 'media')));
 app.use('/api/messages', messagesRoutes);
 
 app.get('/', (req, res) => res.render('index'));
-app.get('/chat', (req, res) => res.render('chat'));
 
 export default app;

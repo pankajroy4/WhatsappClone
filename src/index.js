@@ -3,8 +3,8 @@ import app from './app.js';
 import createRealtime from './realtime.js';
 import sessionService from './services/sessionManager.js';
 import log from './utils/logger.js';
+import dotenv from 'dotenv';
 
-import dotenv from "dotenv";
 dotenv.config();
 
 const server = http.createServer(app);

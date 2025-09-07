@@ -1,4 +1,3 @@
-// ============= src/realtime.js ===========
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import log from './utils/logger.js';

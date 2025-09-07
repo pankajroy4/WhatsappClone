@@ -1,167 +1,141 @@
-<!-- =========== views/index.ejs ============= -->
-
-<!-- <!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>WhatsApp Bulk — Login</title>
-  </head>
-  <body>
-    <h1>WhatsApp Bulk (no DB)</h1>
-    <p>Enter your mainUserId (unique per admin)</p>
-    <input id="mainUserId" placeholder="mainUserId" />
-    <button id="getToken">Get JWT (dev)</button>
-    <button id="connect">Connect & Listen</button>
-    <button id="start">Start Session (get QR)</button>
-    <div id="qrarea"></div>
-
-    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/main.js"></script>
-</body>
-</html> -->
-
-
-
-
-
 <!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>WhatsApp Web Clone</title>
+    <title>WhatsApp Clone</title>
     <style>
-      #chatList { border:1px solid #ccc; padding:5px; max-height:200px; overflow-y:auto; width:200px; float:left; }
-      #messages { border:1px solid #ccc; padding:5px; max-height:400px; overflow-y:auto; margin-left:220px; }
-      #events { clear:both; margin-top:10px; white-space:pre-wrap; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: #f0f2f5;
+        height: 100vh;
+        display: flex;
+      }
+      #container {
+        display: flex;
+        width: 100%;
+        height: 100%;
+      }
+      #left {
+        width: 320px;
+        background: #fff;
+        border-right: 1px solid #ddd;
+        display: flex;
+        flex-direction: column;
+      }
+      #left h3 {
+        padding: 12px;
+        margin: 0;
+        background: #ededed;
+        font-size: 16px;
+      }
+      #chatList {
+        flex: 1;
+        overflow-y: auto;
+      }
+      .chat-item {
+        padding: 12px;
+        border-bottom: 1px solid #f0f0f0;
+        cursor: pointer;
+      }
+      .chat-item:hover {
+        background: #f5f5f5;
+      }
+      #right {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: #e5ddd5;
+      }
+      #messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+      }
+      .msg {
+        max-width: 70%;
+        padding: 8px 12px;
+        border-radius: 7.5px;
+        margin: 4px 0;
+        font-size: 14px;
+        line-height: 1.4;
+      }
+      .me {
+        align-self: flex-end;
+        background: #dcf8c6;
+      }
+      .them {
+        align-self: flex-start;
+        background: #fff;
+      }
+      #chatInput {
+        display: flex;
+        align-items: center;
+        padding: 10px;
+        background: #f0f0f0;
+      }
+      #chatInput input[type="text"] {
+        flex: 1;
+        padding: 8px 12px;
+        border: none;
+        border-radius: 20px;
+        outline: none;
+        font-size: 14px;
+      }
+      #chatInput button {
+        margin-left: 8px;
+        padding: 8px 12px;
+        border: none;
+        border-radius: 50%;
+        background: #128c7e;
+        color: white;
+        cursor: pointer;
+      }
+      #chatInput button:hover {
+        background: #075e54;
+      }
+      #chatInput input[type="file"] {
+        display: none;
+      }
+      #topbar {
+        padding: 12px;
+        background: #ededed;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        border-bottom: 1px solid #ddd;
+      }
     </style>
   </head>
   <body>
-    <h1>WhatsApp Web Clone</h1>
-    <label>MainUserId: <input id="mainUserId" value="demo:1" /></label>
-    <button id="getToken">Get Token</button>
-    <button id="startSession">Start Session</button>
-    
-    <div id="qrarea"></div>
+    <div id="container">
+      <!-- Sidebar -->
+      <div id="left">
+        <div id="topbar">
+          <input id="mainUserId" placeholder="mainUserId" value="demo:1" />
+          <button id="startApp">Start WhatsApp</button>
+          <span id="status">Idle</span>
+        </div>
+        <div id="qrarea" style="padding:12px; text-align:center"></div>
+        <h3>Chats</h3>
+        <div id="chatList"></div>
+      </div>
 
-    <div style="display:flex; margin-top:10px;">
-      <div id="chatList"></div>
-      <div id="messages"></div>
+      <!-- Chat Area -->
+      <div id="right">
+        <div id="messages"></div>
+        <div id="chatInput">
+          <label for="fileUpload" style="cursor:pointer; margin-right:8px;">📎</label>
+          <input type="file" id="fileUpload" />
+          <input id="sendText" type="text" placeholder="Type a message" />
+          <button id="sendBtn">➤</button>
+        </div>
+      </div>
     </div>
 
-    <div style="margin-top:10px;">
-      <input id="phoneSend" placeholder="Send to number" />
-      <input id="textSend" placeholder="Message" />
-      <button id="sendBtn">Send Text</button>
-      <br><br>
-      <input type="file" id="fileInput" />
-      <input id="phoneFile" placeholder="Send file to number" />
-      <input id="captionFile" placeholder="Caption (optional)" />
-      <button id="sendFileBtn">Send File</button>
-    </div>
-
-    <h3>Events</h3>
-    <pre id="events"></pre>
-
-    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
     <script src="/socket.io/socket.io.js"></script>
-    <script>
-      let token = null, socket = null;
-
-      async function getToken(mainUserId) {
-        const r = await fetch('/api/auth/token', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ mainUserId }) });
-        const j = await r.json(); token = j.token; return token;
-      }
-
-      async function startSession(mainUserId) {
-        const r = await fetch('/api/sessions/start', { method:'POST', headers:{ 'Authorization':'Bearer '+token }});
-        const j = await r.json();
-        document.getElementById('events').innerText += 'Session start: ' + JSON.stringify(j) + '\n';
-      }
-
-      function connectSocket(mainUserId) {
-        socket = io({ auth: { token } });
-
-        socket.on('connect', () => console.log('socket connected'));
-
-        socket.on('qr', ({ qr }) => {
-          document.getElementById('qrarea').innerHTML = `<img src="${qr}" width="300" />`;
-          document.getElementById('events').innerText += 'QR received\n';
-        });
-
-        socket.on('ready', () => {
-          document.getElementById('qrarea').innerHTML = '✅ WhatsApp connected';
-          document.getElementById('events').innerText += 'Session ready\n';
-        });
-
-        socket.on('chats:list', (chats) => {
-          console.log('All chats:', chats);
-          const el = document.getElementById('chatList');
-          el.innerHTML = '';
-          for (let jid in chats) {
-            const div = document.createElement('div');
-            div.innerText = jid;
-            div.style.cursor = 'pointer';
-            div.onclick = () => loadMessages(jid, chats[jid]);
-            el.appendChild(div);
-          }
-        });
-
-        socket.on('message:new', ({ jid, text, from }) => {
-          const el = document.getElementById('messages');
-          const div = document.createElement('div');
-          console.log("hellos")
-          console.log(jid,text,from)
-          div.innerText = `${from==='me'?'You':jid}: ${text}` || "hello";
-          el.appendChild(div);
-        });
-      }
-
-      function loadMessages(jid, messages) {
-        const el = document.getElementById('messages');
-        console.log("hellos")
-        el.innerHTML = '';
-        messages.forEach(m => {
-          const div = document.createElement('div');
-          div.innerText = `${m.from==='me'?'You':jid}: ${m.text}`;
-          el.appendChild(div);
-        });
-      }
-
-      document.getElementById('getToken').addEventListener('click', async () => {
-        const mainUserId = document.getElementById('mainUserId').value.trim();
-        if (!mainUserId) return alert('enter id');
-        await getToken(mainUserId);
-        alert('Token fetched');
-      });
-
-      document.getElementById('startSession').addEventListener('click', async () => {
-        const mainUserId = document.getElementById('mainUserId').value.trim();
-        if (!mainUserId) return alert('enter id');
-        await startSession(mainUserId);
-        connectSocket(mainUserId);
-      });
-
-      document.getElementById('sendBtn').addEventListener('click', async () => {
-        const number = document.getElementById('phoneSend').value.trim();
-        const text = document.getElementById('textSend').value.trim();
-        if (!number || !text) return alert('fill number and text');
-        socket.emit('send', { to: number, text });
-      });
-
-      document.getElementById('sendFileBtn').addEventListener('click', async () => {
-        const file = document.getElementById('fileInput').files[0];
-        const number = document.getElementById('phoneFile').value.trim();
-        const caption = document.getElementById('captionFile').value.trim();
-        if (!file || !number) return alert('pick file and number');
-        const form = new FormData();
-        form.append('file', file);
-        form.append('number', number);
-        form.append('caption', caption);
-        const res = await fetch('/api/messages/send-media', { method:'POST', headers:{ 'Authorization':'Bearer '+token }, body: form });
-        const j = await res.json();
-        document.getElementById('events').innerText += 'Send media: '+JSON.stringify(j)+'\n';
-      });
-    </script>
+    <script src="/js/main.js"></script>
   </body>
-</html> 
+</html>
