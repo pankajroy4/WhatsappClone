@@ -1,5 +1,5 @@
 // ============== src/baileys/baileysAdapter.js ========================
-import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
+import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from "baileys";
 import pino from "pino";
 import fs from "fs";
 import path from "path";

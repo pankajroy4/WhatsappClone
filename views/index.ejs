@@ -107,6 +107,26 @@
         align-items: center;
         border-bottom: 1px solid #ddd;
       }
+      .chat-item {
+        padding: 8px 12px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+      }
+
+      .chat-item:hover {
+        background-color: #f5f5f5;
+      }
+
+      .chat-name {
+        font-weight: bold;
+        font-size: 16px;
+      }
+
+      .chat-number {
+        font-size: 12px;
+        color: #888;
+      }
+
     </style>
   </head>
   <body>
@@ -136,6 +156,6 @@
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/main.js"></script>
+    <script type="module" src="/js/main.js"></script>
   </body>
 </html>
